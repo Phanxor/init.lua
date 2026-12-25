@@ -117,7 +117,7 @@ for _, val in ipairs({
     'quad', 'chi', 'eta', 'phi', 'pi', 'psi', 'rho',
     'tau', 'cup', 'cap', 'det', 'dim', 'not', 'mod', 'gcd', 'ln', 'log',
     'min', 'max', 'neg', 'tr', 'lcd', 'hat','ddddot', 'dddot',
- 'ddot', 'dot', 'ket', 'bra', 'NOT', 'sim', 
+ 'ddot', 'dot', 'ket', 'bra', 'NOT', 'sim', 'ker', 'ran', 'ann', 'ell',
  }) do
     add(sm({trig=val, priority=999}, t(fmt(val))))
 end
@@ -125,9 +125,7 @@ end
 for key, val in pairs({
     ['*']='cdot',
     pan='preann',
-    ann='ann',
-    ran='ran',
-    ell='ell',
+    imm='Im',
     degg='deg',
     emp='emptyset',
     mcal='mathcal',
@@ -144,7 +142,7 @@ for key, val in pairs({
     qq='qquad',
     dis='displaystyle',
     hn='N', hz='Z', hc='C', hp='P', hk='K', hr='R', hP='powerset', hq='Q', hee='E', hf='F', hh='HH',
-    opl='oplus',
+    ['_l']='oplus',
     opm='otimes',
     apr='approx',
     inf='infty',
@@ -165,6 +163,7 @@ for key, val in pairs({
     alp='alpha',
     bet='beta',
     del='delta',
+    sum='sum',
     eps='epsilon',
     gam='gamma',
     iot='iota',
@@ -228,6 +227,7 @@ for key, val in pairs({
 end
 
 for key, val in pairs({
+    onn='on',
     sqrt='sqrt',
     tt='text',
     vec='vec',
@@ -296,9 +296,9 @@ add(sm('\\bra ket', {
 add(sm('\\in er', {
     t('\\left\\langle '), i(1), t(' \\right\\rangle '), i(0)
 }))
-add(sm('sum', {
-    t('\\sum_{'), i(1, 'k'), t('='), i(2, '0'), t('}^{'), i(3), t('} '), i(0)
-}))
+-- add(sm('sum', {
+--     t('\\sum_{'), i(1, 'k'), t('='), i(2, '0'), t('}^{'), i(3), t('} '), i(0)
+-- }))
 add(sm({ trig='gsum', priority=1001 }, {
     t('\\sum_{'), i(1, 'g'), t('\\in '), i(2, 'G'), t('} '), i(0)
 }))
@@ -332,6 +332,8 @@ add(sm({ trig='([%a])lim', trigEngine='pattern', priority=1001 }, {
 }))
 add(sm({trig='slim', priority=1002}, t('\\limsup ')))
 add(sm({trig='ilim', priority=1002}, t('\\liminf ')))
+add(sm('pas', t('^\\ast ')))
+add(sm('p--', t('^{-1}')))
 add(sm('lim', { t('\\lim_{'), i(1), t('\\to '), i(2), t('} '), i(0) }))
 -- magic functions: ------------------
 -- math environments
@@ -423,25 +425,25 @@ end
 add(snms("uli", {
     t({ "\\begin{itemize}", "\\item " }),
     i(1),
-    d(2, rec_item, {}),
+    -- d(2, rec_item, {}),
     t({ "", "\\end{itemize}" }),
 }))
 add(snms("ali", {
     t({ "\\begin{enumerate}[label=(\\alph*)]", "\\item " }),
     i(1),
-    d(2, rec_item, {}),
+    -- d(2, rec_item, {}),
     t({ "", "\\end{enumerate}" }),
 }))
 add(snms("rli", {
     t({ "\\begin{enumerate}[label=(\\roman*)]", "\\item " }),
     i(1),
-    d(2, rec_item, {}),
+    -- d(2, rec_item, {}),
     t({ "", "\\end{enumerate}" }),
 }))
 add(snms("oli", {
     t({ "\\begin{enumerate}", "\\item " }),
     i(1),
-    d(2, rec_item, {}),
+    -- d(2, rec_item, {}),
     t({ "", "\\end{enumerate}" }),
 }))
 local matrix_cell
@@ -684,4 +686,50 @@ add(snms('inc', {
 -- add(sm('/', {t('/'), f(function() vim.fn['vimtex#cmd#toggle_frac']() end)})) -- this is too useless
 -- (because it throws the cursor to the start of the line.)
 -- vim.notify('Initialised LaTeX snippets.')
+-- undo modifications: set undo point after autotrigger or jump.
+local _snip_expand = ls.snip_expand
+local _change_choice = ls.change_choice
+local _jump = ls.jump
+local _expand_auto = ls.expand_auto
+local save_undo = function()
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<C-g>u", true, false, true), 'n', true)
+    -- vim.notify("undo saved")
+end
+local function auto_trigger_present()
+    local line = vim.fn.getline('.')
+    local col = vim.fn.virtcol('.') - 1
+    local before = line:sub(1, col)
+    for _, snip in ipairs(autosnippets) do
+        local trig = snip.trigger
+        if type(trig) == 'string' then
+            -- plain triggers: check suffix match
+            if before:sub(-#trig) == trig then
+                return true
+            end
+        end
+        -- pattern triggers (trigEngine = 'pattern') are skipped here; extend
+        -- this branch if you rely on them heavily.
+    end
+    return false
+end
+ls.expand_auto = function()
+    if ls.expandable() or auto_trigger_present() then
+        save_undo()
+    end
+    _expand_auto()
+end
+ls.snip_expand = function(...)
+    save_undo()
+    _snip_expand(...)
+end
+ls.change_choice = function(...)
+    save_undo()
+    _change_choice(...)
+end
+ls.jump = function(...)
+    save_undo()
+    _jump(...)
+end
+
+
 return snippets, autosnippets

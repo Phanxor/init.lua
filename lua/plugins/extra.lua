@@ -70,15 +70,41 @@ return {
             companion_port = 27121,
             compile_command = {
                 cpp = { exec = "g++", args = { "-Wall", "-O3", "$(FNAME)", "-o", "$(FNOEXT)" } },
+                rust = { exec = "cargo", args = {"build", "--release"} }
+            },
+            run_command = {
+                rust = { exec = "cargo", args = {"run", "--release", "--quiet"} }
             },
             template_file = {
                 cpp = '/home/user/.config/nvim/extra/templates/header.h',
             },
             received_problems_path = function(task, file_extension)
-                return string.format("%s/%s.%s", vim.fn.getcwd(), string.lower(string.sub(task.name,1,1)), file_extension)
+                local name = task.name:sub(1, 1):lower()
+                local path = vim.fn.getcwd() .. "/" .. name
+                if file_extension == "rs" then
+                    if not vim.uv.fs_stat(path .. '/Cargo.toml') then
+                        local res = vim.system({"cargo", "init", path}, {text = true}):wait()
+                        vim.fn.mkdir(name .. "/testcases", "p")
+                        vim.fn.writefile({
+                            'return {',
+                            '    testcases_directory = "../testcases"',
+                            '}'
+                        }, path .. "/.competitest.lua")
+                        if res.code ~= 0 then
+                            error(res.stderr)
+                        end
+                        return path .. "/src/main.rs"
+                    end
+                end
+                -- return string.format("%s/%s.%s", vim.fn.getcwd(), string.lower(string.sub(task.name,1,1)), file_extension)
+                return path .. '.' .. file_extension
             end,
             received_contests_problems_path = function(task, file_extension)
-                return string.format("%s.%s", string.lower(string.sub(task.name,1,1)), file_extension)
+                local name = task.name:sub(1,1):lower()
+                if file_extension == "rs" then
+                    return name .. '/src/main.rs'
+                end
+                return name .. '.' .. file_extension
             end,
         },
     },

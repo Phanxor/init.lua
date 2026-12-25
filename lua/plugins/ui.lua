@@ -91,6 +91,11 @@ return {
                         }
                     }
                 },
+                extensions = {
+                    frecency = {
+                        auto_validate = false,
+                    },
+                },
             })
             require('telescope').load_extension('frecency')
             require('telescope').load_extension('fzf')
