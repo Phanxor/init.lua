@@ -1,0 +1,21 @@
+#!/usr/bin/env zsh
+set -euo pipefail
+
+name="${1:?Usage: rust-init NAME}"
+
+if [[ ! -f "$name/Cargo.toml" ]]; then
+    cargo init "$name" --vcs none
+fi
+cd "$name"
+
+mkdir -p "testcases"
+
+if [[ ! -f .competitest.lua ]]; then
+    cat > .competitest.lua <<'EOF'
+return {
+    testcases_directory = "../testcases",
+}
+EOF
+fi
+
+exec nvim src/main.rs
